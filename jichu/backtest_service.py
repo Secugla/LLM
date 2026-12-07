@@ -33,6 +33,8 @@ import pandas as pd
 
 import strategy_library as SL
 
+BACKTEST_START = pd.Timestamp("2025-06-08")  # 回测固定起点（终点为最新交易日）
+
 COMMISSION = 0.0003       # 佣金 万三（双边）
 STAMP_TAX = 0.001        # 印花税 千一（卖出）
 SLIPPAGE = 0.001         # 滑点 0.1%
@@ -91,6 +93,19 @@ def _range_from_months(months: int) -> tuple:
     end = _today()
     start = end - pd.DateOffset(months=max(1, int(months)))
     return start.normalize(), end.normalize()
+
+
+def _backtest_range() -> tuple:
+    """回测区间：固定起点 2025-06-08 → 最新交易日。"""
+    return BACKTEST_START.normalize(), _today().normalize()
+
+
+def _resolve_range(start: Optional[pd.Timestamp],
+                   end: Optional[pd.Timestamp]) -> tuple:
+    """显式传入的区间优先，否则用固定起点区间。"""
+    s = pd.Timestamp(start).normalize() if start is not None else BACKTEST_START
+    e = pd.Timestamp(end).normalize() if end is not None else _today()
+    return s, e
 
 
 def _fetch_history(code: str, start: pd.Timestamp, end: pd.Timestamp,
@@ -223,7 +238,7 @@ def _single_factor_scores(m: dict, weights: dict) -> tuple:
     return factors, round(total, 1)
 
 
-def run_single_stock(code: str, months: int = 18, init_cash: float = 200_000,
+def run_single_stock(code: str, init_cash: float = 200_000,
                      strategy_id: str = "high_flyer",
                      entry_threshold: Optional[float] = None,
                      exit_threshold: Optional[float] = None,
@@ -231,6 +246,8 @@ def run_single_stock(code: str, months: int = 18, init_cash: float = 200_000,
                      trail_stop: float = 0.13,
                      exec_constraints: bool = True,
                      fund_boost: bool = True,
+                     start: Optional[pd.Timestamp] = None,
+                     end: Optional[pd.Timestamp] = None,
                      progress: Optional[Callable[[str], None]] = None,
                      cancel: Optional[threading.Event] = None) -> dict:
     """单一个股择时回测：信号收盘生成，次日开盘成交。"""
@@ -244,7 +261,7 @@ def run_single_stock(code: str, months: int = 18, init_cash: float = 200_000,
 
     strat = SL.get_strategy(strategy_id)
     weights = SL.validate_weights(strat["weights"])
-    start, end = _range_from_months(months)
+    start, end = _resolve_range(start, end)
     log(f"单票回测：{code}，{start:%Y-%m-%d} ~ {end:%Y-%m-%d}，"
         f"策略 {strat['org']}")
     df = _fetch_history(code, start, end)
@@ -252,7 +269,7 @@ def run_single_stock(code: str, months: int = 18, init_cash: float = 200_000,
         raise ValueError("区间内无足够行情数据")
     sim_start = df.index[df.index >= start]
     if len(sim_start) < 20:
-        raise ValueError("区间内交易日不足 20 天，请缩短/调整回测长度")
+        raise ValueError("区间内交易日不足 20 天，请检查数据源或回测起点")
     i0 = int(df.index.get_indexer([sim_start[0]])[0])
     if i0 < 90:
         raise ValueError("预热数据不足（需至少 90 个交易日历史）")
@@ -522,7 +539,7 @@ def run_single_stock(code: str, months: int = 18, init_cash: float = 200_000,
         "strategy_id": strategy_id, "strategy_name": strat["name"],
         "strategy_org": strat["org"], "code": code, "name": name,
         "industry": industry, "start": curve[0]["date"], "end": curve[-1]["date"],
-        "init_cash": init_cash, "months": months,
+        "init_cash": init_cash,
         "entry_threshold": entry_th, "exit_threshold": exit_th,
         "curve": curve, "daily": daily, "trades": trades,
         "exec_stats": exec_stats, "exec_constraints": exec_constraints,
@@ -798,7 +815,7 @@ def _universe_bench(close_mat: pd.DataFrame, init_cash: float) -> list:
     return [round(init_cash * x, 2) for x in nav]
 
 
-def run_universe(months: int = 18, init_cash: float = 200_000,
+def run_universe(init_cash: float = 200_000,
                  strategy_id: str = "high_flyer", top_n: int = 20,
                  pool_size: int = 400, rebalance_days: int = 20,
                  neutralize: bool = True, exec_constraints: bool = True,
@@ -806,6 +823,8 @@ def run_universe(months: int = 18, init_cash: float = 200_000,
                  max_position: float = MAX_POSITION,
                  max_price: Optional[float] = None,
                  exclude_star_bse: bool = False,
+                 start: Optional[pd.Timestamp] = None,
+                 end: Optional[pd.Timestamp] = None,
                  progress: Optional[Callable[[str], None]] = None,
                  cancel: Optional[threading.Event] = None) -> dict:
     """全市场组合回测：多因子横截面选股 + 定期调仓 + 个股止损。"""
@@ -821,7 +840,7 @@ def run_universe(months: int = 18, init_cash: float = 200_000,
     weights = SL.validate_weights(strat["weights"])
     industry_cap = int(strat["params"].get("industry_cap", 3))
     min_score = float(strat["params"].get("min_score", 40))
-    start, end = _range_from_months(months)
+    start, end = _resolve_range(start, end)
 
     log("正在获取全市场行情快照…")
     from data_sources import fetch_all_quotes
@@ -1212,7 +1231,7 @@ def run_universe(months: int = 18, init_cash: float = 200_000,
         "mode": "universe", "mode_name": "全市场·多因子组合",
         "strategy_id": strategy_id, "strategy_name": strat["name"],
         "strategy_org": strat["org"], "start": curve[0]["date"],
-        "end": curve[-1]["date"], "init_cash": init_cash, "months": months,
+        "end": curve[-1]["date"], "init_cash": init_cash,
         "top_n": top_n, "pool_size": pool_size,
         "rebalance_days": rebalance_days,
         "next_signal_date": next_signal_date,
@@ -1405,7 +1424,7 @@ def _metrics(curve: pd.DataFrame, init_cash: float, closed_pnls: list,
 
 
 if __name__ == "__main__":
-    r = run_single_stock("601566", months=18, init_cash=200_000,
+    r = run_single_stock("601566", init_cash=200_000,
                          strategy_id="high_flyer",
                          progress=lambda m: print(m))
     print("\n指标:", r["metrics"])

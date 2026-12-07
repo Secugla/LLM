@@ -207,14 +207,16 @@ def factor_analysis(months: int = 18, pool_size: int = 200, horizon: int = 20,
 # ============================================================
 #  2. 参数稳健性：入场阈值 × 移动止损 网格 + 样本外
 # ============================================================
-def param_grid(code: str, months: int = 18, init_cash: int = 200000,
+def param_grid(code: str, init_cash: int = 200000,
                strategy_id: str = "high_flyer", fund_boost: bool = True,
                progress: Optional[Callable[[str], None]] = None,
                cancel: Optional[threading.Event] = None) -> dict:
     log = progress or (lambda s: None)
     entries = [55, 60, 65]
     trails = [0.10, 0.13, 0.16]
-    oos_months = max(3, int(round(months * 0.35)))
+    # 全样本＝固定起点区间；样本外＝区间最后 35%
+    start, end = bs._backtest_range()
+    oos_start = start + (end - start) * 0.65
     rows = []
     total_runs = len(entries) * len(trails)
     run = 0
@@ -226,13 +228,15 @@ def param_grid(code: str, months: int = 18, init_cash: int = 200000,
             run += 1
             log(f"参数网格 {run}/{total_runs}：入场 {entry} / 止损 {trail:.0%}")
             full = bs.run_single_stock(
-                code, months, init_cash, strategy_id,
+                code, init_cash, strategy_id,
                 entry_threshold=float(entry), trail_stop=trail,
-                fund_boost=fund_boost, progress=None, cancel=cancel)
+                fund_boost=fund_boost, start=start, end=end,
+                progress=None, cancel=cancel)
             oos = bs.run_single_stock(
-                code, oos_months, init_cash, strategy_id,
+                code, init_cash, strategy_id,
                 entry_threshold=float(entry), trail_stop=trail,
-                fund_boost=fund_boost, progress=None, cancel=cancel)
+                fund_boost=fund_boost, start=oos_start, end=end,
+                progress=None, cancel=cancel)
             pick = pick or {"name": full.get("name"), "code": code}
             fm, om = full["metrics"], oos["metrics"]
 
@@ -250,7 +254,8 @@ def param_grid(code: str, months: int = 18, init_cash: int = 200000,
         and (best["oos"].get("excess_return") or 0) < 0
     return {
         "code": code, "name": (pick or {}).get("name", ""),
-        "months": months, "oos_months": oos_months,
+        "start": f"{start:%Y-%m-%d}", "end": f"{end:%Y-%m-%d}",
+        "oos_start": f"{oos_start:%Y-%m-%d}",
         "entries": entries, "trails": [int(t * 100) for t in trails],
         "rows": rows, "best": best, "overfit": bool(overfit),
         "note": "样本外为回测区间最后 35% 的独立区间；参数选择应优先参考样本外。",
@@ -385,7 +390,8 @@ def log_backtest(result: dict, att: Optional[dict] = None) -> dict:
         except Exception:
             att = {"stocks": [], "industries": [], "total_pnl": 0}
     params = {
-        "months": result.get("months"), "init_cash": result.get("init_cash"),
+        "init_cash": result.get("init_cash"),
+        "start": result.get("start"), "end": result.get("end"),
         "strategy_id": result.get("strategy_id"),
         "strategy_name": result.get("strategy_name"),
     }

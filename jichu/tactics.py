@@ -204,7 +204,7 @@ SIGNALS = {"leader": _sig_leader, "return_dragon": _sig_return_dragon,
 # ------------------------------------------------------------
 #  回测主循环
 # ------------------------------------------------------------
-def run_tactic(tactic_id: str = "leader", months: int = 18,
+def run_tactic(tactic_id: str = "leader",
                init_cash: float = 200_000, top_n: Optional[int] = None,
                pool_size: int = 400, max_position: float = 0.80,
                max_price: Optional[float] = 60.0,
@@ -222,7 +222,7 @@ def run_tactic(tactic_id: str = "leader", months: int = 18,
         if cancel is not None and cancel.is_set():
             raise InterruptedError("回测已取消")
 
-    start, end = bs._range_from_months(months)
+    start, end = bs._backtest_range()
     log("正在获取全市场行情快照…")
     from data_sources import fetch_all_quotes
     quotes = fetch_all_quotes()
@@ -502,7 +502,7 @@ def run_tactic(tactic_id: str = "leader", months: int = 18,
         "strategy_org": "网络热门战法（规则化近似）",
         "tactic_id": tactic_id, "tactic_desc": t["desc"],
         "start": curve[0]["date"], "end": curve[-1]["date"],
-        "init_cash": init_cash, "months": months, "top_n": top_n,
+        "init_cash": init_cash, "top_n": top_n,
         "pool_size": pool_size, "rebalance_days": rebalance_days,
         "max_position": max_position, "max_price": max_price,
         "universe_total": len(quotes), "pool_selected": len(pool),

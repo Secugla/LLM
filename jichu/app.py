@@ -267,7 +267,8 @@ class MainWindow(QMainWindow):
         elif index == 4:
             self.set_status("左侧选择机构策略，先学习公开方法论，再套用近似权重选股")
         elif index == 5:
-            self.set_status("选择模式与策略，设置回测长度和初始资金后点击“开始回测”")
+            self.set_status("回测区间固定为 2025-06-08 起至最新交易日，"
+                            "选择模式与策略后点击“开始回测”")
         elif index == 6:
             self.set_status("因子 IC/分层、参数网格、机器学习滚动训练与回测历史")
         if first:

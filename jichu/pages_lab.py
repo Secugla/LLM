@@ -320,8 +320,7 @@ class QuantLabPage(QWidget):
         self.skeleton("grid", "正在逐组回测…")
         self._start(
             lambda p: quant_lab.param_grid(
-                code, int(self.months.currentData()), 200000,
-                self.strategy.currentData(),
+                code, 200000, self.strategy.currentData(),
                 fund_boost=self.fund.isChecked(),
                 progress=p, cancel=self._cancel),
             self._fill_grid, f"参数网格 {code}")
@@ -365,8 +364,8 @@ class QuantLabPage(QWidget):
         gt.setSortingEnabled(True)
         spread = ("·存在过拟合风险" if r["overfit"] else "·样本外未明显衰减")
         self.summary.setText(
-            f"{r['code']} {r['name']}｜全样本 {r['months']} 个月，样本外 "
-            f"{r['oos_months']} 个月｜最优组合 入场 {best['entry']} / "
+            f"{r['code']} {r['name']}｜全样本 {r['start']} ~ {r['end']}，样本外 "
+            f"{r['oos_start']} 起｜最优组合 入场 {best['entry']} / "
             f"止损 {best['trail']}%｜全样本超额 "
             f"{self._pct(best['full'].get('excess_return'))}，样本外 "
             f"{self._pct(best['oos'].get('excess_return'))}"

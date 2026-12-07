@@ -155,12 +155,10 @@ class BacktestPage(QWidget):
             self.strategy.addItem(f"{s['org']}｜{s['name']}", s["id"])
         self.strategy.currentIndexChanged.connect(self._on_strategy)
 
-        self.months = QComboBox()
-        for m in (12, 18, 24):
-            self.months.addItem(f"{m} 个月", m)
-        self.months.setCurrentIndex(1)   # 默认 18 个月
-        self.months.setFixedWidth(100)
-        self.months.setToolTip("回测区间：以今天为终点向前取 N 个月的交易日")
+        self.range_lb = QLabel(
+            f"{backtest_service.BACKTEST_START:%Y-%m-%d} 起（至最新交易日）")
+        self.range_lb.setStyleSheet(f"color:{TEXT2};")
+        self.range_lb.setToolTip("回测区间固定：起点 2025-06-08，终点为最新交易日")
 
         self.cash = QComboBox()
         for lab, v in [("5 万", 50_000), ("10 万", 100_000),
@@ -171,7 +169,7 @@ class BacktestPage(QWidget):
         self.cash.setToolTip("回测初始资金，决定单笔买入的最小金额与仓位粒度")
 
         for lab, w in [("模式", self.mode), ("策略", self.strategy),
-                       ("回测长度", self.months), ("初始资金", self.cash)]:
+                       ("回测区间", self.range_lb), ("初始资金", self.cash)]:
             row1.addWidget(QLabel(lab + "："))
             row1.addWidget(w)
         row1.addStretch()
@@ -918,12 +916,11 @@ class BacktestPage(QWidget):
         if self._running:
             return
         try:
-            months = int(self.months.currentData())
             init_cash = float(self.cash.currentData() or 200_000)
             if init_cash <= 0:
                 raise ValueError
         except Exception:
-            self.set_status("初始资金或回测长度填写有误")
+            self.set_status("初始资金填写有误")
             return
         mode = self.mode.currentData()
         sid = self.strategy.currentData() or "high_flyer"
@@ -932,7 +929,7 @@ class BacktestPage(QWidget):
             if not re.match(r"^\d{6}$", code):
                 self.set_status("请输入 6 位股票代码，例如 601566")
                 return
-            params = dict(code=code, months=months, init_cash=init_cash,
+            params = dict(code=code, init_cash=init_cash,
                           strategy_id=sid,
                           exec_constraints=self.exec_cb.isChecked(),
                           fund_boost=self.fund_cb.isChecked())
@@ -940,7 +937,7 @@ class BacktestPage(QWidget):
             desc = f"单票回测 {code}"
         elif mode and mode.startswith("tactic:"):
             tid = mode.split(":", 1)[1]
-            params = dict(tactic_id=tid, months=months, init_cash=init_cash,
+            params = dict(tactic_id=tid, init_cash=init_cash,
                           top_n=int(self.t_topn.currentData()),
                           pool_size=int(self.t_pool.currentData()),
                           max_position=int(self.t_pos.currentData()) / 100,
@@ -948,7 +945,7 @@ class BacktestPage(QWidget):
             fn = tactics.run_tactic
             desc = f"战法回测 · {tactics.get_tactic(tid)['name']}"
         else:
-            params = dict(months=months, init_cash=init_cash,
+            params = dict(init_cash=init_cash,
                           strategy_id=sid, top_n=int(self.topn.currentData()),
                           pool_size=int(self.pool.currentData()),
                           rebalance_days=int(self.rebal.currentData() or 20),
