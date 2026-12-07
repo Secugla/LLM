@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
 
 from ui_common import (FLAT, TEXT, TEXT2, WARN, Worker, cell, make_table,
                        pct_color, skeleton_table)
+import backtest_service
 import market_info
 import quant_lab
 import strategy_library as SL
@@ -40,13 +41,7 @@ class QuantLabPage(QWidget):
             self.strategy.addItem(f"{s['name']} · {s['org']}", s["id"])
         ctrl.addWidget(self.strategy)
 
-        ctrl.addWidget(QLabel("回测长度"))
-        self.months = QComboBox()
-        for n in (3, 6, 12, 18, 24, 36, 60):
-            self.months.addItem(f"{n} 个月", n)
-        self.months.setCurrentIndex(self.months.findData(18))
-        self.months.setFixedWidth(100)
-        ctrl.addWidget(self.months)
+        ctrl.addWidget(QLabel(f"区间 {backtest_service.BACKTEST_START:%Y-%m-%d} 起"))
 
         ctrl.addWidget(QLabel("股票池"))
         self.pool = QComboBox()
@@ -204,7 +199,6 @@ class QuantLabPage(QWidget):
 
     def _params(self):
         return {
-            "months": int(self.months.currentData()),
             "pool_size": int(self.pool.currentData()),
             "horizon": int(self.horizon.currentData()),
             "neutralize": self.neutral.isChecked(),

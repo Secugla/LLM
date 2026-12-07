@@ -89,12 +89,6 @@ def _today() -> pd.Timestamp:
     return pd.Timestamp(dt.date.today())
 
 
-def _range_from_months(months: int) -> tuple:
-    end = _today()
-    start = end - pd.DateOffset(months=max(1, int(months)))
-    return start.normalize(), end.normalize()
-
-
 def _backtest_range() -> tuple:
     """回测区间：固定起点 2025-06-08 → 最新交易日。"""
     return BACKTEST_START.normalize(), _today().normalize()

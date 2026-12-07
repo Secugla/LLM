@@ -23,15 +23,15 @@ HISTORY_PATH = Path(__file__).resolve().parent / ".cache" / "backtest_history.js
 
 
 # ============================================================
-#  数据集构建：按月/按 horizon 取横截面因子与未来收益
+#  数据集构建：固定区间内按 horizon 取横截面因子与未来收益
 # ============================================================
-def _load_dataset(months: int = 18, pool_size: int = 200, horizon: int = 20,
+def _load_dataset(pool_size: int = 200, horizon: int = 20,
                   neutralize: bool = True, strategy_id: str = "high_flyer",
                   fund_boost: bool = True,
                   progress: Optional[Callable[[str], None]] = None,
                   cancel: Optional[threading.Event] = None) -> tuple:
     log = progress or (lambda s: None)
-    start, end = bs._range_from_months(months)
+    start, end = bs._backtest_range()
     log("拉取全市场快照并筛选股票池…")
     quotes = fetch_all_quotes()
     pool = bs._load_pool(quotes, pool_size)
@@ -123,13 +123,13 @@ def _ic_stats(series: list) -> dict:
 # ============================================================
 #  1. 因子有效性：IC / RankIC / 分层收益
 # ============================================================
-def factor_analysis(months: int = 18, pool_size: int = 200, horizon: int = 20,
+def factor_analysis(pool_size: int = 200, horizon: int = 20,
                     neutralize: bool = True, strategy_id: str = "high_flyer",
                     fund_boost: bool = True,
                     progress: Optional[Callable[[str], None]] = None,
                     cancel: Optional[threading.Event] = None) -> dict:
     frames, weights, loaded, total_quotes, start, end = _load_dataset(
-        months, pool_size, horizon, neutralize, strategy_id, fund_boost,
+        pool_size, horizon, neutralize, strategy_id, fund_boost,
         progress, cancel)
 
     has_fund = any("lhb_pct" in df.columns for _d, df in frames)
@@ -195,7 +195,7 @@ def factor_analysis(months: int = 18, pool_size: int = 200, horizon: int = 20,
 
     return {
         "period": f"{start:%Y-%m-%d} ~ {end:%Y-%m-%d}",
-        "months": months, "horizon": horizon, "neutralize": neutralize,
+        "horizon": horizon, "neutralize": neutralize,
         "fund_boost": has_fund, "fund_weight": bs.FUND_WEIGHT,
         "strategy": SL.get_strategy(strategy_id)["name"],
         "samples": len(frames), "pool_loaded": loaded,
@@ -265,13 +265,13 @@ def param_grid(code: str, init_cash: int = 200000,
 # ============================================================
 #  3. 机器学习：滚动训练线性回归（Ridge）
 # ============================================================
-def ml_walkforward(months: int = 18, pool_size: int = 200, horizon: int = 20,
+def ml_walkforward(pool_size: int = 200, horizon: int = 20,
                    neutralize: bool = True, strategy_id: str = "high_flyer",
                    fund_boost: bool = True,
                    progress: Optional[Callable[[str], None]] = None,
                    cancel: Optional[threading.Event] = None) -> dict:
     frames, weights, loaded, _, start, end = _load_dataset(
-        months, pool_size, horizon, neutralize, strategy_id, fund_boost,
+        pool_size, horizon, neutralize, strategy_id, fund_boost,
         progress, cancel)
     feats = [k + "_pct" for k in weights]
     if any("lhb_pct" in f.columns for _d, f in frames):
@@ -321,7 +321,7 @@ def ml_walkforward(months: int = 18, pool_size: int = 200, horizon: int = 20,
 
     return {
         "period": f"{start:%Y-%m-%d} ~ {end:%Y-%m-%d}",
-        "months": months, "horizon": horizon, "neutralize": neutralize,
+        "horizon": horizon, "neutralize": neutralize,
         "strategy": SL.get_strategy(strategy_id)["name"],
         "samples": len(frames), "windows": len(models),
         "rank_ic": stats["mean"], "ic_ir": stats["ir"],
